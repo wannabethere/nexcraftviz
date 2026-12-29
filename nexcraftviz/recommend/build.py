@@ -260,7 +260,17 @@ def _line(profile: DataProfile) -> dict[str, Any]:
 def _multi_line(profile: DataProfile) -> dict[str, Any]:
     spec = _line(profile)
     dimensions = [d for d in profile.dimensions if d.name != spec["encoding"]["x"].get("field")]
-    if dimensions:
+    # A category with one value (every row in USD) splits nothing, so it is no series.
+    dimensions = [d for d in dimensions if d.distinct > 1]
+    folded = _fold_measures(profile, against=profile.time_axis) if not dimensions else None
+    if folded is not None:
+        # Several measures over time: one line each on a shared axis.
+        spec["transform"] = folded["transform"]
+        spec["encoding"]["y"] = {"field": folded["value_field"], "type": "quantitative",
+                                 "axis": {"title": None}}
+        spec["encoding"]["color"] = {"field": folded["series_field"], "type": "nominal",
+                                     "legend": {"title": None}}
+    elif dimensions:
         spec["encoding"]["color"] = {
             "field": dimensions[0].name,
             "type": "nominal",
@@ -275,7 +285,9 @@ def _area(profile: DataProfile) -> dict[str, Any]:
     return spec
 
 
-def _fold_measures(profile: DataProfile) -> dict[str, Any] | None:
+def _fold_measures(
+    profile: DataProfile, *, against: ColumnProfile | None = None
+) -> dict[str, Any] | None:
     """Turn several measures into one series, so they can share an axis.
 
     "Revenue and orders by region" has one dimension and two measures. Neither
@@ -284,7 +296,7 @@ def _fold_measures(profile: DataProfile) -> dict[str, Any] | None:
     become the series, which is what `fold` is for.
     """
     measures = profile.measures
-    if len(measures) < 2 or not profile.dimensions:
+    if len(measures) < 2 or not (profile.dimensions or against):
         return None
     return {
         "transform": [{"fold": [m.name for m in measures], "as": ["measure", "amount"]}],

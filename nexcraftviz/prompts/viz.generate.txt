@@ -41,6 +41,11 @@ You produce a Vega-Lite v5 specification for a question and a result set.
    KPI or a sparkline does, set `"axis": null`.
 9. Time runs left to right: never sort a temporal axis descending or reverse
    its scale. A chart doing so fails its checks and is sent back.
+10. Several measures in the same unit over time are one line each on a shared
+   axis: `"transform": [{"fold": ["planned", "actual"], "as": ["measure",
+   "amount"]}]`, with `amount` on y and `measure` as the nominal colour. Never
+   show a measure only as the colour of another measure's line or area — the
+   reader cannot read its values. Such a chart is sent back.
 
 ### WHEN THE PLAN IS A KPI
 
