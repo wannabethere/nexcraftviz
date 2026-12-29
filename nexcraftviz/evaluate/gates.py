@@ -299,6 +299,8 @@ def _data_honesty(
             if definition.get("type") == "quantitative":
                 problems.append(f"{channel}: {field_name} is an identifier plotted as a value")
 
+    problems.extend(_measures_as_line_colour(spec))
+
     # A hard-coded label that is really a property value. Checked separately
     # because these encodings bind no field at all, so the loop above skips them.
     problems.extend(_placeholder_labels(spec))
@@ -306,6 +308,30 @@ def _data_honesty(
     if problems:
         return GateResult(gate="data_honesty", passed=False, detail="; ".join(problems[:3]))
     return GateResult(gate="data_honesty", passed=True)
+
+
+def _measures_as_line_colour(spec: Spec) -> list[str]:
+    """A second measure drawn as the shade of the first one's line.
+
+    "Invoiced and paid by month" came back as one line for invoiced, with paid
+    only in the colour of its points: it compiles, uses both columns, and
+    nobody can read the paid amounts off it. Shade carries a measure on a
+    heatmap or a scatter, where every mark stands alone; on a line or an area
+    each measure needs its own.
+    """
+    problems: list[str] = []
+    for view, channel, definition in spec.encodings():
+        if view.mark_type not in ("line", "area", "trail"):
+            continue
+        if channel not in ("color", "stroke", "fill"):
+            continue
+        name = definition.get("field")
+        if isinstance(name, str) and name and definition.get("type") == "quantitative":
+            problems.append(
+                f"{channel}: {name} is a measure shown only as the shade of a {view.mark_type} — "
+                f"fold the measures and draw one {view.mark_type} for each"
+            )
+    return problems
 
 
 def _runs_backwards(definition: dict[str, Any]) -> bool:
